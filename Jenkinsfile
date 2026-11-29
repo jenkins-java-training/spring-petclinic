@@ -36,6 +36,59 @@ pipeline {
             }
         }
 
+stage('JMeter Performance Test') {
+    steps {
+        sh '''
+            set -eu
+
+            # Download and install JMeter
+            JMETER_VERSION=5.6.3
+
+            curl -fsSL \
+              https://archive.apache.org/dist/jmeter/binaries/apache-jmeter-${JMETER_VERSION}.tgz \
+              -o /tmp/jmeter.tgz
+
+            tar -xzf /tmp/jmeter.tgz -C /opt
+
+            export PATH="/opt/apache-jmeter-${JMETER_VERSION}/bin:$PATH"
+
+            # Start Spring PetClinic
+            APP_JAR=$(find target -maxdepth 1 -name '*.jar' \
+                ! -name '*-sources.jar' \
+                ! -name '*-javadoc.jar' | head -n 1)
+
+            java -jar "$APP_JAR" --server.port=8080 \
+                > app.log 2>&1 &
+
+            APP_PID=$!
+            trap 'kill "$APP_PID" 2>/dev/null || true' EXIT
+
+            # Wait for application startup
+            for i in $(seq 1 60); do
+                if curl -fsS http://localhost:8080/ >/dev/null; then
+                    break
+                fi
+                sleep 2
+            done
+
+            curl -fsS http://localhost:8080/ >/dev/null
+
+            # Execute JMeter
+            mkdir -p jmeter
+            rm -rf jmeter/report jmeter/results.csv
+
+            jmeter -n \
+                -t jmeter/petclinic.jmx \
+                -Jhost=127.0.0.1 \
+                -Jport=8080 \
+                -l jmeter/results.csv \
+                -e \
+                -o jmeter/report
+        '''
+    }
+}
+
+        
     }
 
     post {
