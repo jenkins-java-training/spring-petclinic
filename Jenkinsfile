@@ -107,6 +107,26 @@ stage('JMeter Performance Test') {
             archiveArtifacts artifacts: 'target/*.jar',
                              allowEmptyArchive: true,
                              fingerprint: true
+        
+        script {
+    if (fileExists('jmeter/results.csv')) {
+        perfReport(
+            sourceDataFiles: 'jmeter/results.csv'
+        )
+    }
+
+    if (fileExists('jmeter/report/index.html')) {
+        publishHTML(target: [
+            reportDir: 'jmeter/report',
+            reportFiles: 'index.html',
+            reportName: 'JMeter Report',
+            keepAll: true,
+            alwaysLinkToLastBuild: true,
+            allowMissing: true
+        ])
+    }
+}
+        
         }
 
         success {
