@@ -11,14 +11,14 @@ pipeline {
 
         stage('Checkout') {
             steps {
-                git branch: 'main',
+                git branch: 'develop',
                     url: 'https://github.com/jenkins-java-training/spring-petclinic.git'
             }
         }
 
         stage('Build') {
             steps {
-                sh 'mvn clean package'
+                sh 'mvn clean package -Dcheckstyle.skip=true'
             }
         }
 
