@@ -16,33 +16,52 @@ pipeline {
             }
         }
 
-        stage('Build') {
+        stage('Build & Test') {
             steps {
                 sh 'mvn clean package -Dcheckstyle.skip=true'
             }
         }
 
-        stage('Test Results') {
+        stage('Static Analysis') {
             steps {
-                junit 'target/surefire-reports/*.xml'
+                sh '''
+                    mvn org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0:checkstyle \
+                        -Dcheckstyle.config.location=sun_checks.xml
+
+                    mvn org.apache.maven.plugins:maven-pmd-plugin:3.28.0:pmd \
+                        org.apache.maven.plugins:maven-pmd-plugin:3.28.0:cpd
+
+                    mvn com.github.spotbugs:spotbugs-maven-plugin:4.10.5.0:spotbugs
+                '''
             }
         }
 
-        stage('Archive') {
-            steps {
-                archiveArtifacts artifacts: 'target/*.jar',
-                                 fingerprint: true
-            }
-        }
     }
 
     post {
+        always {
+            junit allowEmptyResults: true,
+                  testResults: 'target/surefire-reports/*.xml'
+
+            recordIssues enabledForFailure: true,
+                tools: [
+                    checkStyle(pattern: '**/target/checkstyle-result.xml'),
+                    pmdParser(pattern: '**/target/pmd.xml'),
+                    cpd(pattern: '**/target/cpd.xml'),
+                    spotBugs(pattern: '**/target/spotbugsXml.xml')
+                ]
+
+            archiveArtifacts artifacts: 'target/*.jar',
+                             allowEmptyArchive: true,
+                             fingerprint: true
+        }
+
         success {
-            echo 'Build completed successfully!'
+            echo 'Build and static analysis completed!'
         }
 
         failure {
-            echo 'Build failed!'
+            echo 'Build or static analysis failed!'
         }
     }
 }
